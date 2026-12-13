@@ -45,10 +45,10 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "Poco Control ${GITHUB_REF_NAME}"
+          name: "Poco Control ${{ github.ref_name }}"
           generate_release_notes: true
           body: |
-            ## Poco Control ${GITHUB_REF_NAME}
+            ## Poco Control ${{ github.ref_name }}
 
             APK instalable para tu Poco. Descarga el archivo `.apk` y ábrelo en el teléfono
             (activa "Instalar apps desconocidas" para el navegador o el gestor de archivos).
@@ -68,3 +68,4 @@ jobs:
           files: |
             poco-control-*.apk
             docs/screenshots/*.jpg
+
