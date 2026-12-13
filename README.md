@@ -25,17 +25,20 @@ lo solicite.
 
 - **Interfaz pulida**: tema oscuro, tipografía Manrope + Inter, tarjetas con degradado,
   barra de navegación flotante, hápticas y animaciones nativas.
-- **Descubrimiento en la red local**: escanea tu subred `/24` y detecta:
+- **Descubrimiento en la red local**: SSDP + escaneo TCP de puertos. Detecta:
   - TVs Roku (ECP, puerto 8060).
   - Chromecast / Google TV (DIAL, puerto 8008).
   - Puentes Philips Hue (`description.xml`).
+  - Samsung Tizen (8001), LG webOS (3000), Android TV (6466).
+  - PC con escritorio remoto/SMB/ADB, Sonos y Home Assistant.
 - **Control real**:
   - Roku: encendido, volumen, D-pad, Home, Back, Play/Pause.
   - Hue: encendido, brillo y vinculación con el botón físico del puente.
   - Chromecast: lanzar YouTube, Netflix y Spotify por DIAL.
 - **Escenas**: Cine en casa, Buenos días, Modo trabajo y Todo apagado.
 - **Bluetooth LE**: escaneo de dispositivos cercanos mediante development build.
-- **IR**: detección honesta de hardware y control virtual cuando el teléfono no tiene emisor.
+- **IR real**: consulta `ConsumerIrManager` y muestra si tu Poco tiene emisor, sus
+  frecuencias y un pulso de prueba. Nada de adivinar por modelo.
 - **Modo demo**: dispositivos de ejemplo para explorar toda la app sin hardware.
 - **Persistencia local** con AsyncStorage y registro de actividad.
 
@@ -95,15 +98,13 @@ APK desde el enlace que imprime la CLI e instálalo en el teléfono.
 
 ## Limitaciones actuales (honestas)
 
-- **IR**: los Poco no suelen incluir emisor infrarrojo. La app lo detecta y ofrece un
-  control virtual; emitir IR requiere un módulo nativo con `ConsumerIrManager` y hardware
-  compatible.
+- **IR**: la detección y el pulso ya son reales. Lo que falta es la base de códigos por
+  marca/modelo para convertir los botones del control en secuencias completas.
 - **Chromecast**: se puede descubrir y lanzar apps por DIAL, pero volumen/transporte
   requieren CASTV2 (TLS + protobuf) y aún no están implementados.
-- **Android TV**: el control remoto por red usa el protocolo de Google TV (TLS 6467) o
-  ADB inalámbrico; queda para la siguiente fase.
-- **PC**: Wake-on-LAN se simula en modo demo. El envío real del magic packet necesita
-  UDP nativo (ya incluimos `react-native-udp` para esa fase).
+- **Android TV / Samsung / LG**: se detectan por red; el control remoto por protocolo queda
+  para la siguiente fase. La app lo indica claramente en el detalle.
+- **PC**: Wake-on-LAN requiere la MAC del equipo; el escaneo ya detecta PCs con RDP/SMB/ADB.
 - **Bluetooth**: el escaneo funciona en development build; escribir características GATT
   para controlar audio es la siguiente iteración.
 - **Matter / domótica**: solo Hue en esta versión.
@@ -120,11 +121,14 @@ src/
   domain/types.ts       Modelo de dispositivo, escenas, comandos
   services/
     adapters/           Roku, Hue, Chromecast, demo
-    discovery/          Escaneo HTTP de la subred y BLE
+    discovery/          SSDP + TCP nativo, respaldo HTTP y BLE
     ir.ts               Detección real de hardware IR
   store/useAppStore.ts  Estado global + persistencia
   theme/                Tokens de color, tipografía y espaciado
   data/seed.ts          Dispositivos y escenas demo
+
+modules/
+  poco-native/          Módulo Android: ConsumerIrManager, sockets y SSDP
 ```
 
 Cada protocolo implementa la misma idea: `sendCommand(device, command) → CommandResult`.

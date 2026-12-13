@@ -17,6 +17,10 @@ const protocolNames: Record<string, string> = {
   wol: "WOL",
   ble: "Bluetooth",
   ir: "IR",
+  samsung: "Samsung",
+  lg: "LG",
+  sonos: "Sonos",
+  homeassistant: "Home Assistant",
   demo: "Virtual",
 };
 

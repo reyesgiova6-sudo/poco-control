@@ -1,0 +1,7 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "path": "android",
+    "modules": ["expo.modules.poconative.PocoNativeModule"]
+  }
+}

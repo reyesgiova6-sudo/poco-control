@@ -1,0 +1,13 @@
+{
+  "name": "poco-native",
+  "version": "0.1.0",
+  "description": "IR y descubrimiento de red nativo para Poco Control",
+  "main": "index.ts",
+  "private": true,
+  "license": "MIT",
+  "author": "Giovanni Reyes",
+  "peerDependencies": {
+    "expo": "*",
+    "react-native": "*"
+  }
+}

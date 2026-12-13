@@ -2,6 +2,7 @@ import * as Network from "expo-network";
 import { Platform } from "react-native";
 import { DiscoveredDevice } from "@/domain/types";
 import { fetchWithTimeout } from "@/lib/utils";
+import { xmlValue } from "./xml";
 
 export type ScanProgress = {
   scanned: number;
@@ -24,16 +25,11 @@ export type ScanSummary = {
   error?: string;
 };
 
-function xmlValue(xml: string, tag: string) {
-  const match = xml.match(new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, "i"));
-  return match?.[1]?.trim();
-}
-
 function hostId(prefix: string, ip: string) {
   return `${prefix}-${ip.replace(/\./g, "-")}`;
 }
 
-async function probeRoku(ip: string, timeoutMs: number) {
+export async function probeRoku(ip: string, timeoutMs: number) {
   const response = await fetchWithTimeout(
     `http://${ip}:8060/query/device-info`,
     { method: "GET" },
@@ -66,7 +62,7 @@ async function probeRoku(ip: string, timeoutMs: number) {
   } satisfies DiscoveredDevice;
 }
 
-async function probeChromecast(ip: string, timeoutMs: number) {
+export async function probeChromecast(ip: string, timeoutMs: number) {
   const response = await fetchWithTimeout(
     `http://${ip}:8008/ssdp/device-desc.xml`,
     { method: "GET" },
@@ -95,7 +91,7 @@ async function probeChromecast(ip: string, timeoutMs: number) {
   } satisfies DiscoveredDevice;
 }
 
-async function probeHue(ip: string, timeoutMs: number) {
+export async function probeHue(ip: string, timeoutMs: number) {
   const response = await fetchWithTimeout(
     `http://${ip}/description.xml`,
     { method: "GET" },
@@ -232,3 +228,4 @@ export async function scanLocalNetwork(
 
   return { ip, found, scanned };
 }
+

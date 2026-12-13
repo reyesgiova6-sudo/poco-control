@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +22,7 @@ import {
   Pause,
   Play,
   Power,
+  Radio,
   RotateCcw,
   Star,
   Sun,
@@ -39,7 +40,8 @@ import { useAppStore } from "@/store/useAppStore";
 import { colors, kindTints, radius, shadows, space } from "@/theme";
 import { sendCommand } from "@/services/adapters";
 import { huePair } from "@/services/adapters/hue";
-import { getIrSupport } from "@/services/ir";
+import { testIrEmitter } from "@/services/ir";
+import { useIrSupport } from "@/hooks/useIrSupport";
 import { timeAgo } from "@/lib/utils";
 
 export default function DeviceDetailScreen() {
@@ -57,7 +59,7 @@ export default function DeviceDetailScreen() {
   const notify = useAppStore((state) => state.notify);
   const logActivity = useAppStore((state) => state.logActivity);
   const [pairing, setPairing] = useState(false);
-  const ir = useMemo(() => getIrSupport(), []);
+  const ir = useIrSupport();
 
   if (!device) {
     return (
@@ -77,6 +79,11 @@ export default function DeviceDetailScreen() {
   const isLight = device.kind === "light";
   const isPc = device.kind === "pc";
   const isSpeaker = device.kind === "speaker" || device.kind === "bluetooth";
+  const controlPending =
+    !device.demo &&
+    device.capabilities.length === 0 &&
+    device.protocol !== "ble" &&
+    device.protocol !== "ir";
 
   const confirmDelete = () => {
     Alert.alert("Eliminar dispositivo", `¿Quitar ${device.name} de tu casa?`, [
@@ -234,6 +241,21 @@ export default function DeviceDetailScreen() {
           </View>
         ) : null}
 
+        {controlPending ? (
+          <View style={styles.pendingBanner}>
+            <Zap size={15} color={colors.info} strokeWidth={2.2} />
+            <View style={styles.flex}>
+              <Text variant="bodyStrong" color={colors.info}>
+                Detectado en tu red
+              </Text>
+              <Text variant="caption" tone="muted">
+                {device.meta?.protocolLabel ?? "Dispositivo"} · el control para este
+                protocolo llega en la próxima versión.
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
         {device.protocol === "hue" && device.meta?.paired === false ? (
           <Card style={styles.pairCard}>
             <Text variant="h3">Vincula tu puente Hue</Text>
@@ -250,7 +272,21 @@ export default function DeviceDetailScreen() {
           </Card>
         ) : null}
 
-        {device.kind === "ir" ? (
+        {device.kind === "ir" && ir.supported ? (
+          <View style={styles.successBanner}>
+            <Radio size={16} color={colors.success} strokeWidth={2.2} />
+            <View style={styles.flex}>
+              <Text variant="bodyStrong" color={colors.success}>
+                Emisor IR listo
+              </Text>
+              <Text variant="caption" tone="muted">
+                {ir.reason}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {device.kind === "ir" && !ir.loading && !ir.supported ? (
           <View style={styles.warning}>
             <AlertTriangle size={16} color={colors.danger} strokeWidth={2.2} />
             <View style={styles.flex}>
@@ -262,6 +298,23 @@ export default function DeviceDetailScreen() {
               </Text>
             </View>
           </View>
+        ) : null}
+
+        {device.kind === "ir" && ir.supported ? (
+          <Button
+            label="Probar emisor IR"
+            variant="ghost"
+            onPress={async () => {
+              const ok = await testIrEmitter();
+              notify(
+                ok
+                  ? "Pulso IR enviado. El LED es invisible, apunta al equipo."
+                  : "El hardware no aceptó el pulso IR.",
+                ok ? "success" : "error",
+              );
+            }}
+            style={{ marginTop: space.md }}
+          />
         ) : null}
 
         {isTv && device.capabilities.includes("volume") ? (
@@ -452,6 +505,15 @@ export default function DeviceDetailScreen() {
             <DetailRow label="Protocolo" value={device.meta?.protocolLabel ?? device.protocol} />
             <Divider />
             <DetailRow label="Dirección" value={device.host ?? "Bluetooth / virtual"} />
+            {device.meta?.openPorts?.length ? (
+              <>
+                <Divider />
+                <DetailRow
+                  label="Puertos"
+                  value={device.meta.openPorts.join(", ")}
+                />
+              </>
+            ) : null}
             <Divider />
             <DetailRow label="Modelo" value={device.meta?.model ?? "—"} />
             <Divider />
@@ -637,6 +699,26 @@ const styles = StyleSheet.create({
   sectionCard: {
     marginTop: space.lg,
     gap: space.md,
+  },
+  pendingBanner: {
+    flexDirection: "row",
+    gap: space.md,
+    backgroundColor: colors.infoSoft,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: "rgba(125,211,252,0.28)",
+    padding: space.lg,
+    marginTop: space.lg,
+  },
+  successBanner: {
+    flexDirection: "row",
+    gap: space.md,
+    backgroundColor: colors.successSoft,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: "rgba(91,228,155,0.3)",
+    padding: space.lg,
+    marginTop: space.lg,
   },
   controlHeader: {
     flexDirection: "row",

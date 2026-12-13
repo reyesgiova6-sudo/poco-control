@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0 — 2026-12-13
+
+### Corregido
+
+- **IR real por hardware**: se consulta `ConsumerIrManager.hasIrEmitter()` en un módulo
+  nativo; ya no se adivina por modelo. Incluye frecuencias soportadas y pulso de prueba.
+- **Descubrimiento de red nativo**: SSDP (multicast) + escaneo TCP de puertos en toda la
+  subred, en lugar de solo tres peticiones HTTP. Detecta Samsung, LG, Android TV, Sonos,
+  PC, Home Assistant, Roku, Chromecast y Hue.
+- **Diagnóstico de red** en la pantalla de alta: IP, puerta de enlace, prefijo y método.
+- **Deduplicación por IP** al añadir dispositivos y nombres actualizados al enriquecer.
+
+### Añadido
+
+- Módulo local `modules/poco-native` con IR, red y SSDP.
+- Pantalla de detalle para dispositivos detectados sin control: explica el estado.
+- Permiso `CHANGE_WIFI_MULTICAST_STATE` para recepción SSDP fiable.
+
 ## 0.1.0 — 2026-12-13
 
 Primera entrega pública.

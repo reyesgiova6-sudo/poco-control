@@ -27,9 +27,11 @@ import { ScanRadar } from "@/components/ScanRadar";
 import { useAppStore } from "@/store/useAppStore";
 import { colors, radius, space } from "@/theme";
 import { DiscoveredDevice, DeviceKind } from "@/domain/types";
-import { scanLocalNetwork } from "@/services/discovery/http";
+import { scanNetworkNative, getNetworkDiagnostics, type NativeScanSummary, type NetworkDiagnostics } from "@/services/discovery/native";
 import { scanBluetooth, stopBluetoothScan } from "@/services/discovery/ble";
-import { getIrSupport } from "@/services/ir";
+import { testIrEmitter } from "@/services/ir";
+import { useIrSupport } from "@/hooks/useIrSupport";
+import { hasNativeModule } from "@/services/native";
 import { ROOMS } from "@/data/seed";
 
 type Tab = "network" | "manual" | "bluetooth" | "ir";
@@ -74,7 +76,9 @@ export default function AddDeviceScreen() {
 
   const [bleScanning, setBleScanning] = useState(false);
   const [bleError, setBleError] = useState<string | null>(null);
-  const ir = getIrSupport();
+  const [diagnostics, setDiagnostics] = useState<NetworkDiagnostics | null>(null);
+  const [summary, setSummary] = useState<NativeScanSummary | null>(null);
+  const ir = useIrSupport();
 
   const close = () => {
     if (router.canGoBack()) router.back();
@@ -88,9 +92,26 @@ export default function AddDeviceScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    let mounted = true;
+    getNetworkDiagnostics()
+      .then((info) => {
+        if (mounted) setDiagnostics(info);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const mergeResult = (device: DiscoveredDevice) => {
     setResults((previous) => {
-      if (previous.some((item) => item.id === device.id)) return previous;
+      const index = previous.findIndex((item) => item.id === device.id);
+      if (index >= 0) {
+        const next = [...previous];
+        next[index] = device;
+        return next;
+      }
       return [...previous, device];
     });
   };
@@ -102,20 +123,30 @@ export default function AddDeviceScreen() {
     setError(null);
     setProgress(0);
     setResults([]);
-    const summary = await scanLocalNetwork({
+    setSummary(null);
+    const result = await scanNetworkNative({
       onFound: mergeResult,
       onProgress: (value) => setProgress(value.scanned / value.total),
       isCancelled: () => cancelled.current,
     });
     setScanning(false);
+    setSummary(result);
+    setDiagnostics({
+      ip: result.ip,
+      gateway: result.gateway,
+      prefixLength: result.prefixLength,
+      method: result.method,
+    });
     markScan();
-    if (summary.error) {
-      setError(summary.error);
+    if (result.error) {
+      setError(result.error);
       return;
     }
-    if (summary.found === 0) {
+    if (result.found === 0) {
       setError(
-        "No encontramos dispositivos. Revisa que estén en la misma Wi-Fi y que el aislamiento de clientes esté desactivado.",
+        result.method === "native"
+          ? "No hubo respuestas. Revisa que el router no tenga aislamiento de clientes y que los equipos estén despiertos."
+          : "En Expo Go el escaneo es limitado. Instala el APK para usar SSDP + TCP y encontrar más dispositivos.",
       );
     }
   };
@@ -273,6 +304,45 @@ export default function AddDeviceScreen() {
 
         {tab === "network" ? (
           <View>
+            <View style={styles.diagCard}>
+              <View style={styles.diagHeader}>
+                <Text variant="label" tone="faint">
+                  Red detectada
+                </Text>
+                <View style={styles.diagPill}>
+                  <Text variant="caption" tone="muted">
+                    {diagnostics?.method === "native"
+                      ? "SSDP + TCP"
+                      : "HTTP limitado"}
+                  </Text>
+                </View>
+              </View>
+              <DiagRow label="Tu IP" value={diagnostics?.ip ?? "Consultando…"} />
+              <DiagRow
+                label="Puerta de enlace"
+                value={diagnostics?.gateway ?? "—"}
+              />
+              <DiagRow
+                label="Rango"
+                value={
+                  diagnostics
+                    ? `/${diagnostics.prefixLength} · ${diagnostics.ip ?? "—"}`
+                    : "—"
+                }
+              />
+              {summary ? (
+                <Text variant="caption" tone="faint">
+                  {summary.found} encontrados · {summary.scanned} IPs escaneadas
+                  {summary.ssdp > 0 ? ` · ${summary.ssdp} respuestas SSDP` : ""}
+                </Text>
+              ) : null}
+              {!hasNativeModule() ? (
+                <Text variant="caption" tone="danger">
+                  Estás en Expo Go: el escaneo completo requiere el APK.
+                </Text>
+              ) : null}
+            </View>
+
             <View style={styles.scannerCard}>
               <ScanRadar active={scanning} size={150} />
               <Text variant="h3" center>
@@ -280,8 +350,8 @@ export default function AddDeviceScreen() {
               </Text>
               <Text variant="caption" tone="faint" center>
                 {scanning
-                  ? `${Math.round(progress * 100)}% · TV, Chromecast y puentes Hue`
-                  : "Usamos HTTP local. No se envía nada a internet."}
+                  ? `${Math.round(progress * 100)}% · SSDP + puertos TCP`
+                  : "Buscamos televisiones, PC, bocinas y puentes. Nada sale a internet."}
               </Text>
               <Button
                 label={scanning ? "Escaneando…" : "Iniciar escaneo"}
@@ -441,32 +511,82 @@ export default function AddDeviceScreen() {
               style={[
                 styles.irBanner,
                 {
-                  borderColor: ir.supported
-                    ? colors.successSoft
-                    : "rgba(255,122,107,0.3)",
-                  backgroundColor: ir.supported
-                    ? colors.successSoft
-                    : colors.dangerSoft,
+                  borderColor: ir.loading
+                    ? "rgba(125,211,252,0.3)"
+                    : ir.supported
+                      ? "rgba(91,228,155,0.35)"
+                      : "rgba(255,122,107,0.3)",
+                  backgroundColor: ir.loading
+                    ? colors.infoSoft
+                    : ir.supported
+                      ? colors.successSoft
+                      : colors.dangerSoft,
                 },
               ]}
             >
               <Radio
                 size={18}
-                color={ir.supported ? colors.success : colors.danger}
+                color={
+                  ir.loading
+                    ? colors.info
+                    : ir.supported
+                      ? colors.success
+                      : colors.danger
+                }
                 strokeWidth={2}
               />
               <View style={styles.flex}>
                 <Text
                   variant="bodyStrong"
-                  color={ir.supported ? colors.success : colors.danger}
+                  color={
+                    ir.loading
+                      ? colors.info
+                      : ir.supported
+                        ? colors.success
+                        : colors.danger
+                  }
                 >
-                  {ir.supported ? "Emisor IR detectado" : "Sin emisor IR"}
+                  {ir.loading
+                    ? "Consultando emisor IR…"
+                    : ir.supported
+                      ? "Emisor IR detectado"
+                      : "Sin emisor IR"}
                 </Text>
                 <Text variant="caption" tone="muted">
                   {ir.reason}
                 </Text>
+                {ir.supported && ir.frequencies.length > 0 ? (
+                  <Text variant="caption" tone="faint">
+                    Frecuencias:{" "}
+                    {ir.frequencies
+                      .map(
+                        (range) =>
+                          `${Math.round(range.min / 1000)}–${Math.round(
+                            range.max / 1000,
+                          )} kHz`,
+                      )
+                      .join(", ")}
+                  </Text>
+                ) : null}
               </View>
             </View>
+
+            {ir.supported ? (
+              <Button
+                label="Probar emisor IR"
+                variant="ghost"
+                icon={<Radio size={16} color={colors.text} strokeWidth={2} />}
+                onPress={async () => {
+                  const ok = await testIrEmitter();
+                  notify(
+                    ok
+                      ? "Pulso IR enviado. El LED es invisible, apunta al equipo."
+                      : "El hardware no aceptó el pulso IR.",
+                    ok ? "success" : "error",
+                  );
+                }}
+              />
+            ) : null}
 
             <Field label="Nombre del control">
               <TextInput
@@ -493,8 +613,8 @@ export default function AddDeviceScreen() {
 
             <Button label="Añadir control virtual" onPress={addIrRemote} />
             <Text variant="caption" tone="faint">
-              El control virtual sirve para organizar accesos. Para emitir IR de
-              verdad hace falta un módulo nativo con ConsumerIrManager.
+              El emisor ya se detecta por hardware. La base de códigos por marca
+              (TV, aire, etc.) es la siguiente fase.
             </Text>
           </View>
         ) : null}
@@ -510,6 +630,19 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
         {label}
       </Text>
       {children}
+    </View>
+  );
+}
+
+function DiagRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.diagRow}>
+      <Text variant="caption" tone="faint">
+        {label}
+      </Text>
+      <Text variant="caption" style={styles.diagValue} numberOfLines={1}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -612,6 +745,41 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: space.xl,
+  },
+  diagCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space.lg,
+    marginBottom: space.lg,
+    gap: 6,
+  },
+  diagHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  diagPill: {
+    backgroundColor: colors.whiteSoft,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  diagRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.md,
+  },
+  diagValue: {
+    flex: 1,
+    textAlign: "right",
+    color: colors.textMuted,
+    fontVariant: ["tabular-nums"],
   },
   scanCta: {
     marginTop: space.sm,

@@ -16,6 +16,10 @@ export type Protocol =
   | "wol"
   | "ble"
   | "ir"
+  | "samsung"
+  | "lg"
+  | "sonos"
+  | "homeassistant"
   | "demo";
 
 export type Capability =
@@ -39,6 +43,8 @@ export type DeviceMeta = {
   battery?: number;
   signal?: string;
   serviceUuid?: string;
+  openPorts?: number[];
+  discoveredBy?: "ssdp" | "tcp" | "http";
 };
 
 export type Device = {

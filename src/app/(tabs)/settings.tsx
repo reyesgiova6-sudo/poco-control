@@ -19,7 +19,7 @@ import { Text } from "@/components/ui/Text";
 import { Toggle } from "@/components/ui/Controls";
 import { useAppStore } from "@/store/useAppStore";
 import { usePhoneBattery, usePhoneNetwork } from "@/hooks/usePhoneStatus";
-import { getIrSupport } from "@/services/ir";
+import { useIrSupport } from "@/hooks/useIrSupport";
 import { colors, radius, space } from "@/theme";
 import { initials } from "@/lib/utils";
 
@@ -33,7 +33,7 @@ export default function SettingsScreen() {
   const devices = useAppStore((state) => state.devices);
   const battery = usePhoneBattery();
   const { ip } = usePhoneNetwork();
-  const ir = getIrSupport();
+  const ir = useIrSupport();
 
   const batteryLabel = battery >= 0 ? `${Math.round(battery * 100)}%` : "--";
   const version = Constants.expoConfig?.version ?? "0.1.0";
@@ -155,11 +155,17 @@ export default function SettingsScreen() {
           icon={<Radio size={17} color={colors.danger} strokeWidth={2} />}
           title="Infrarrojo"
           subtitle={
-            ir.supported
-              ? "Emisor detectado; falta el módulo nativo"
-              : "Tu Poco no tiene emisor IR"
+            ir.loading
+              ? "Consultando hardware…"
+              : ir.supported
+                ? "Emisor detectado por el hardware"
+                : "Sin emisor IR detectado"
           }
-          right={<Text variant="caption" tone="faint">No disponible</Text>}
+          right={
+            <Text variant="caption" tone={ir.supported ? "success" : "faint"}>
+              {ir.loading ? "…" : ir.supported ? "Listo" : "No disponible"}
+            </Text>
+          }
         />
       </View>
 

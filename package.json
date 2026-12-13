@@ -1,10 +1,15 @@
 {
   "name": "poco-control",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Centro de control para tu Poco: TV, Chromecast, Hue, PC y Bluetooth.",
   "repository": {
     "type": "git",
     "url": "https://github.com/reyesgiova6-sudo/poco-control.git"
+  },
+  "expo": {
+    "autolinking": {
+      "nativeModulesDir": "./modules"
+    }
   },
   "main": "expo-router/entry",
   "dependencies": {
@@ -54,3 +59,5 @@
   },
   "private": true
 }
+
+

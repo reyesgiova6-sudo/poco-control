@@ -219,6 +219,16 @@ export const useAppStore = create<AppState>()(
           get().notify(`Actualizado: ${device.name}`, "success");
           return;
         }
+        const sameHost = device.host
+          ? get().devices.find(
+              (item) => item.host === device.host && item.demo === device.demo,
+            )
+          : undefined;
+        if (sameHost) {
+          get().updateDevice(sameHost.id, { ...device, id: sameHost.id });
+          get().notify(`Actualizado: ${device.name}`, "success");
+          return;
+        }
         set((state) => ({ devices: [device, ...state.devices] }));
         get().logActivity(
           `Nuevo dispositivo: ${device.name} (${device.room})`,

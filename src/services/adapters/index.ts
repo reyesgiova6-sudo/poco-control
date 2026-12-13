@@ -89,7 +89,7 @@ export async function sendCommand(
     default:
       return {
         ok: false,
-        message: "Este protocolo necesita un development build",
+        message: "Dispositivo detectado; su control llega en la próxima versión.",
       };
   }
 }
