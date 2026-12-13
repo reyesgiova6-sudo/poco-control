@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import {
   Animated,
+  Platform,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -48,7 +49,9 @@ export function Toggle({ value, onChange, disabled, label }: ToggleProps) {
     <Pressable
       onPress={() => {
         if (disabled) return;
-        Haptics.selectionAsync().catch(() => {});
+        if (Platform.OS !== "web") {
+          Haptics.selectionAsync().catch(() => {});
+        }
         onChange(!value);
       }}
       hitSlop={8}

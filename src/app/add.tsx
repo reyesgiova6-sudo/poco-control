@@ -76,6 +76,11 @@ export default function AddDeviceScreen() {
   const [bleError, setBleError] = useState<string | null>(null);
   const ir = getIrSupport();
 
+  const close = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  };
+
   useEffect(() => {
     return () => {
       cancelled.current = true;
@@ -188,7 +193,7 @@ export default function AddDeviceScreen() {
     });
     setName("");
     setHost("");
-    router.back();
+    close();
   };
 
   const addIrRemote = () => {
@@ -207,7 +212,7 @@ export default function AddDeviceScreen() {
       demo: true,
       lastSeen: Date.now(),
     });
-    router.back();
+    close();
   };
 
   return (
@@ -219,7 +224,7 @@ export default function AddDeviceScreen() {
             Busca en tu red o agrégalo a mano
           </Text>
         </View>
-        <IconButton onPress={() => router.back()} accessibilityLabel="Cerrar">
+        <IconButton onPress={close} accessibilityLabel="Cerrar">
           <X size={20} color={colors.text} strokeWidth={2.2} />
         </IconButton>
       </View>

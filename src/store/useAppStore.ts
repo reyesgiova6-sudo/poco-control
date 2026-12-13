@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
+import { Platform } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -49,6 +50,7 @@ type AppState = {
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 function haptic() {
+  if (Platform.OS === "web") return;
   const enabled = useAppStore.getState().settings.haptics;
   if (!enabled) return;
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -214,12 +216,15 @@ export const useAppStore = create<AppState>()(
         const exists = get().devices.some((item) => item.id === device.id);
         if (exists) {
           get().updateDevice(device.id, device);
-          get().notify(`${device.name} actualizado`, "success");
+          get().notify(`Actualizado: ${device.name}`, "success");
           return;
         }
         set((state) => ({ devices: [device, ...state.devices] }));
-        get().logActivity(`${device.name} añadido a ${device.room}`, "system");
-        get().notify(`${device.name} añadido`, "success");
+        get().logActivity(
+          `Nuevo dispositivo: ${device.name} (${device.room})`,
+          "system",
+        );
+        get().notify(`Añadido: ${device.name}`, "success");
       },
 
       removeDevice: (id) => {
