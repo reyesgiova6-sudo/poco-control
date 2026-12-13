@@ -12,6 +12,15 @@ para usarse con una mano.
 
 ![Poco Control](docs/screenshots/home.jpg)
 
+## Descargar APK
+
+Cada tag `v*` publica un **GitHub Release con APK instalable** (workflow `Release APK`):
+
+**https://github.com/reyesgiova6-sudo/poco-control/releases**
+
+Descarga el `.apk`, ábrelo en tu Poco y permite instalar apps desconocidas cuando Android
+lo solicite.
+
 ## Lo que ya hace
 
 - **Interfaz pulida**: tema oscuro, tipografía Manrope + Inter, tarjetas con degradado,

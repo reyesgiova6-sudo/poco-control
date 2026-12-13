@@ -1,0 +1,72 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk \
+            "poco-control-${GITHUB_REF_NAME}.apk"
+          ls -lh "poco-control-${GITHUB_REF_NAME}.apk"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Poco Control ${GITHUB_REF_NAME}"
+          generate_release_notes: true
+          body: |
+            ## Poco Control ${GITHUB_REF_NAME}
+
+            APK instalable para tu Poco. Descarga el archivo `.apk` y ábrelo en el teléfono
+            (activa "Instalar apps desconocidas" para el navegador o el gestor de archivos).
+
+            ### Incluye
+            - Interfaz completa: Inicio, Dispositivos, Escenas, Ajustes y detalle.
+            - Descubrimiento LAN de Roku, Chromecast y Hue.
+            - Control real de Roku, Hue y lanzamiento DIAL en Chromecast.
+            - Escaneo Bluetooth LE, modo demo y persistencia local.
+
+            ### Notas
+            - El APK está firmado con la clave de desarrollo, no sirve para publicar en Play Store.
+            - IR requiere hardware compatible y un módulo nativo (aún no incluido).
+            - Chromecast solo lanza apps por DIAL en esta versión.
+
+            **Assets**: APK + código fuente generado automáticamente por GitHub.
+          files: |
+            poco-control-*.apk
+            docs/screenshots/*.jpg

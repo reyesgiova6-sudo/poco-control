@@ -39,3 +39,18 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Entrega = push + GitHub Release
+
+En **cada** entrega de Poco Control:
+
+1. Verifica `npm run typecheck` y `npm run lint`.
+2. Haz commit y push a `main`.
+3. Crea y sube un tag `vX.Y.Z`.
+4. Confirma que el workflow **Release APK** publicó el GitHub Release con el APK adjunto.
+
+Nunca dar una entrega por terminada solo con el código pusheado: el usuario descarga e
+instala desde **Releases**, no desde el árbol de código.
+
+Si el workflow falla, revisa los logs, corrige y vuelve a etiquetar (`vX.Y.Z` nuevo o
+re-ejecución) hasta que el release tenga el `.apk`.
