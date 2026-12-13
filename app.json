@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "Poco Control",
+    "slug": "poco-control",
+    "version": "0.1.0",
+    "scheme": "pococontrol",    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#08090B",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.reyesgiova.pococontrol",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Poco Control busca televisiones, luces y computadoras en tu red local para controlarlas.",
+        "NSBluetoothAlwaysUsageDescription": "Poco Control usa Bluetooth para encontrar y controlar tus dispositivos cercanos."
+      }
+    },
+    "android": {
+      "package": "com.reyesgiova.pococontrol",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#08090B",
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/adaptive-icon.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.INTERNET",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#08090B"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "neverForLocation": false,
+          "modes": []
+        }
+      ]
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    }
+  }
+}
