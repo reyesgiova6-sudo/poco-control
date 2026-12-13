@@ -19,7 +19,6 @@ import {
   Home,
   Lock,
   Moon,
-  Pause,
   Play,
   Power,
   Radio,
@@ -34,13 +33,15 @@ import {
 
 import { Text } from "@/components/ui/Text";
 import { Button, Chip, IconButton, Slider } from "@/components/ui/Controls";
-import { ConnectivityPill, DeviceIcon, IconBadge } from "@/components/ui/Badges";
+import { ConnectivityPill, IconBadge } from "@/components/ui/Badges";
 import { Card, Divider } from "@/components/ui/Card";
 import { useAppStore } from "@/store/useAppStore";
 import { colors, kindTints, radius, shadows, space } from "@/theme";
 import { sendCommand } from "@/services/adapters";
+import { lgPair } from "@/services/adapters/lg";
 import { huePair } from "@/services/adapters/hue";
-import { testIrEmitter } from "@/services/ir";
+import { sendIrKey } from "@/services/ir";
+import { IR_BRANDS, brandLabel, type IrBrand, type IrCommand } from "@/services/ir/codes";
 import { useIrSupport } from "@/hooks/useIrSupport";
 import { timeAgo } from "@/lib/utils";
 
@@ -59,6 +60,10 @@ export default function DeviceDetailScreen() {
   const notify = useAppStore((state) => state.notify);
   const logActivity = useAppStore((state) => state.logActivity);
   const [pairing, setPairing] = useState(false);
+  const [pairingLg, setPairingLg] = useState(false);
+  const [irBrand, setIrBrand] = useState<IrBrand>(
+    (device?.meta?.irBrand as IrBrand | undefined) ?? "lg",
+  );
   const ir = useIrSupport();
 
   if (!device) {
@@ -74,16 +79,29 @@ export default function DeviceDetailScreen() {
   }
 
   const tint = kindTints[device.kind] ?? kindTints.other;
-  const canPower = device.capabilities.includes("power");
   const isTv = device.kind === "tv";
   const isLight = device.kind === "light";
   const isPc = device.kind === "pc";
   const isSpeaker = device.kind === "speaker" || device.kind === "bluetooth";
-  const controlPending =
-    !device.demo &&
-    device.capabilities.length === 0 &&
-    device.protocol !== "ble" &&
-    device.protocol !== "ir";
+  const isLg = device.protocol === "lg";
+  const lgReady = isLg && Boolean(device.meta?.clientKey);
+  const isIr = device.kind === "ir";
+  const irReady =
+    isIr && ir.supported && Boolean(device.meta?.irBrand);
+  const remoteReady = device.protocol === "roku" || lgReady || irReady;
+  const controllable =
+    device.demo ||
+    device.protocol === "roku" ||
+    device.protocol === "hue" ||
+    device.protocol === "chromecast" ||
+    lgReady ||
+    irReady ||
+    (device.protocol === "ble" && device.capabilities.length > 0);
+  const showUnsupported =
+    !device.demo && !controllable && !isLg && !isIr;
+  const canPower =
+    device.capabilities.includes("power") &&
+    (isIr ? irReady : device.demo || controllable);
 
   const confirmDelete = () => {
     Alert.alert("Eliminar dispositivo", `¿Quitar ${device.name} de tu casa?`, [
@@ -113,6 +131,62 @@ export default function DeviceDetailScreen() {
     });
     notify("Puente Hue vinculado", "success");
     logActivity("Puente Hue vinculado", "system");
+  };
+
+  const pairLgTv = async () => {
+    if (!device.host) {
+      notify("Falta la IP de la TV", "error");
+      return;
+    }
+    setPairingLg(true);
+    const result = await lgPair(device.host);
+    setPairingLg(false);
+    if (!result.ok || !result.clientKey) {
+      notify(result.message ?? "No se pudo vincular la TV", "error");
+      return;
+    }
+    updateDevice(device.id, {
+      online: true,
+      power: true,
+      capabilities: ["power", "volume", "playback", "remote"],
+      meta: {
+        ...device.meta,
+        clientKey: result.clientKey,
+        paired: true,
+        discoveredBy: "ssdp",
+      },
+    });
+    notify("TV LG vinculada. Ya puedes controlarla.", "success");
+    logActivity("TV LG vinculada", "system");
+  };
+
+  const runIrCommand = async (command: IrCommand) => {
+    const result = await sendIrKey(irBrand, command, ir.frequencies);
+    if (!result.ok) {
+      notify(result.error ?? "No se pudo enviar el código IR", "error");
+      return false;
+    }
+    if (command === "power") {
+      updateDevice(device.id, { power: !device.power });
+    }
+    notify(`${result.label ?? command} enviado`, "success");
+    return true;
+  };
+
+  const sendRemoteKey = async (key: string) => {
+    if (isIr) {
+      await runIrCommand(key as IrCommand);
+      return;
+    }
+    await sendKey(device.id, key);
+  };
+
+  const handlePower = async () => {
+    if (isIr) {
+      await runIrCommand("power");
+      return;
+    }
+    await togglePower(device.id);
   };
 
   const runPcAction = async (type: "wake" | "lock" | "sleep") => {
@@ -196,7 +270,7 @@ export default function DeviceDetailScreen() {
           <View style={styles.heroControl}>
             {canPower ? (
               <Pressable
-                onPress={() => togglePower(device.id)}
+                onPress={handlePower}
                 disabled={!device.online}
                 accessibilityRole="button"
                 accessibilityLabel={device.power ? "Apagar" : "Encender"}
@@ -216,19 +290,25 @@ export default function DeviceDetailScreen() {
                 />
               </Pressable>
             ) : (
-              <View style={[styles.powerButton, styles.powerDisabled]}>
-                <DeviceIcon kind={device.kind} size={30} color={colors.textFaint} />
+              <View style={styles.noControlPill}>
+                <Text variant="caption" tone="muted">
+                  {isLg && !lgReady
+                    ? "Vincula la TV para controlarla"
+                    : "Sin control por ahora"}
+                </Text>
               </View>
             )}
-            <Text variant="caption" tone={device.power ? "default" : "faint"}>
-              {device.online
-                ? device.power
-                  ? isLight
-                    ? `Encendida · ${Math.round(device.brightness ?? 0)}%`
-                    : "Encendido"
-                  : "Apagado"
-                : "Sin conexión"}
-            </Text>
+            {canPower ? (
+              <Text variant="caption" tone={device.power ? "default" : "faint"}>
+                {device.online
+                  ? device.power
+                    ? isLight
+                      ? `Encendida · ${Math.round(device.brightness ?? 0)}%`
+                      : "Encendido"
+                    : "Apagado"
+                  : "Sin conexión"}
+              </Text>
+            ) : null}
           </View>
         </LinearGradient>
 
@@ -241,19 +321,44 @@ export default function DeviceDetailScreen() {
           </View>
         ) : null}
 
-        {controlPending ? (
-          <View style={styles.pendingBanner}>
-            <Zap size={15} color={colors.info} strokeWidth={2.2} />
-            <View style={styles.flex}>
-              <Text variant="bodyStrong" color={colors.info}>
-                Detectado en tu red
-              </Text>
-              <Text variant="caption" tone="muted">
-                {device.meta?.protocolLabel ?? "Dispositivo"} · el control para este
-                protocolo llega en la próxima versión.
-              </Text>
-            </View>
-          </View>
+        {isLg && !lgReady ? (
+          <Card style={styles.pairCard}>
+            <Text variant="h3">Vincula tu TV LG</Text>
+            <Text variant="caption" tone="faint">
+              Pulsa vincular y acepta la solicitud que aparecerá en la pantalla
+              de la TV con su control remoto.
+            </Text>
+            <Button
+              label={pairingLg ? "Esperando aceptación…" : "Vincular con la TV"}
+              onPress={pairLgTv}
+              disabled={pairingLg}
+              icon={
+                pairingLg ? (
+                  <ActivityIndicator size="small" color={colors.accentInk} />
+                ) : undefined
+              }
+              style={{ marginTop: space.sm }}
+            />
+          </Card>
+        ) : null}
+
+        {showUnsupported ? (
+          <Card style={styles.pairCard}>
+            <Text variant="h3">Sin control disponible</Text>
+            <Text variant="caption" tone="faint">
+              Detectamos {device.meta?.protocolLabel ?? device.protocol} en{" "}
+              {device.host ?? "tu red"}, pero ese protocolo todavía no tiene
+              control implementado. No mostramos botones que no hacen nada.
+            </Text>
+            {ir.supported ? (
+              <Button
+                label="Añadir un control IR"
+                variant="ghost"
+                onPress={() => router.push("/add")}
+                style={{ marginTop: space.sm }}
+              />
+            ) : null}
+          </Card>
         ) : null}
 
         {device.protocol === "hue" && device.meta?.paired === false ? (
@@ -273,17 +378,40 @@ export default function DeviceDetailScreen() {
         ) : null}
 
         {device.kind === "ir" && ir.supported ? (
-          <View style={styles.successBanner}>
-            <Radio size={16} color={colors.success} strokeWidth={2.2} />
-            <View style={styles.flex}>
-              <Text variant="bodyStrong" color={colors.success}>
-                Emisor IR listo
-              </Text>
-              <Text variant="caption" tone="muted">
-                {ir.reason}
-              </Text>
+          <>
+            <View style={styles.successBanner}>
+              <Radio size={16} color={colors.success} strokeWidth={2.2} />
+              <View style={styles.flex}>
+                <Text variant="bodyStrong" color={colors.success}>
+                  Emisor IR listo
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {ir.reason}
+                </Text>
+              </View>
             </View>
-          </View>
+            <View style={styles.brandRow}>
+              {IR_BRANDS.map((item) => (
+                <Chip
+                  key={item.id}
+                  label={item.label}
+                  active={irBrand === item.id}
+                  onPress={() => {
+                    setIrBrand(item.id);
+                    updateDevice(device.id, {
+                      meta: { ...device.meta, irBrand: item.id },
+                    });
+                  }}
+                />
+              ))}
+            </View>
+            <Button
+              label={`Probar power ${brandLabel(irBrand)}`}
+              variant="ghost"
+              onPress={() => runIrCommand("power")}
+              style={{ marginTop: space.md }}
+            />
+          </>
         ) : null}
 
         {device.kind === "ir" && !ir.loading && !ir.supported ? (
@@ -300,24 +428,7 @@ export default function DeviceDetailScreen() {
           </View>
         ) : null}
 
-        {device.kind === "ir" && ir.supported ? (
-          <Button
-            label="Probar emisor IR"
-            variant="ghost"
-            onPress={async () => {
-              const ok = await testIrEmitter();
-              notify(
-                ok
-                  ? "Pulso IR enviado. El LED es invisible, apunta al equipo."
-                  : "El hardware no aceptó el pulso IR.",
-                ok ? "success" : "error",
-              );
-            }}
-            style={{ marginTop: space.md }}
-          />
-        ) : null}
-
-        {isTv && device.capabilities.includes("volume") ? (
+        {isTv && !isIr && !isLg && device.capabilities.includes("volume") ? (
           <Card style={styles.sectionCard}>
             <View style={styles.controlHeader}>
               <View style={styles.controlTitle}>
@@ -356,7 +467,7 @@ export default function DeviceDetailScreen() {
           </Card>
         ) : null}
 
-        {isLight ? (
+        {isLight && (device.demo || Boolean(device.meta?.username)) ? (
           <Card style={styles.sectionCard}>
             <View style={styles.controlHeader}>
               <View style={styles.controlTitle}>
@@ -391,38 +502,124 @@ export default function DeviceDetailScreen() {
           </Card>
         ) : null}
 
-        {isTv ? (
+        {remoteReady ? (
           <Card style={styles.sectionCard}>
-            <Text variant="h3">Control remoto</Text>
-            <View style={styles.dpad}>
-              <View style={styles.dpadRow}>
-                <View style={styles.dpadSpacer} />
-                <RemoteKey icon={<ChevronUp size={22} color={colors.text} />} onPress={() => sendKey(device.id, "up")} label="Arriba" />
-                <View style={styles.dpadSpacer} />
-              </View>
-              <View style={styles.dpadRow}>
-                <RemoteKey icon={<ChevronLeft size={22} color={colors.text} />} onPress={() => sendKey(device.id, "left")} label="Izquierda" />
-                <Pressable
-                  onPress={() => sendKey(device.id, "select")}
-                  style={({ pressed }) => [styles.okKey, pressed && { opacity: 0.8 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="OK"
-                >
-                  <Text variant="button">OK</Text>
-                </Pressable>
-                <RemoteKey icon={<ChevronRight size={22} color={colors.text} />} onPress={() => sendKey(device.id, "right")} label="Derecha" />
-              </View>
-              <View style={styles.dpadRow}>
-                <View style={styles.dpadSpacer} />
-                <RemoteKey icon={<ChevronDown size={22} color={colors.text} />} onPress={() => sendKey(device.id, "down")} label="Abajo" />
-                <View style={styles.dpadSpacer} />
+            <View style={styles.remoteHeader}>
+              <Text variant="h3">Control remoto</Text>
+              <View style={styles.remoteBadge}>
+                <Text variant="label" tone="faint">
+                  {isIr
+                    ? `IR · ${brandLabel(irBrand)}`
+                    : device.protocol === "lg"
+                      ? "LG webOS"
+                      : "Roku"}
+                </Text>
               </View>
             </View>
+
+            <View style={styles.remoteUtilities}>
+              <RemoteAction
+                icon={<Power size={18} color={colors.textMuted} />}
+                label="Power"
+                onPress={handlePower}
+              />
+              <RemoteAction
+                icon={<VolumeX size={18} color={colors.textMuted} />}
+                label="Mudo"
+                onPress={() => sendRemoteKey("mute")}
+              />
+              {isIr ? (
+                <RemoteAction
+                  icon={<Radio size={18} color={colors.textMuted} />}
+                  label="Entrada"
+                  onPress={() => sendRemoteKey("input")}
+                />
+              ) : null}
+            </View>
+
+            <View style={styles.remoteMain}>
+              <View style={styles.rocker}>
+                <RockButton label="+" onPress={() => sendRemoteKey("volup")} />
+                <Text variant="label" tone="faint">
+                  VOL
+                </Text>
+                <RockButton label="−" onPress={() => sendRemoteKey("voldown")} />
+              </View>
+
+              <View style={styles.dpad}>
+                <View style={styles.dpadRow}>
+                  <View style={styles.dpadSpacer} />
+                  <RemoteKey
+                    icon={<ChevronUp size={22} color={colors.text} />}
+                    onPress={() => sendRemoteKey("up")}
+                    label="Arriba"
+                  />
+                  <View style={styles.dpadSpacer} />
+                </View>
+                <View style={styles.dpadRow}>
+                  <RemoteKey
+                    icon={<ChevronLeft size={22} color={colors.text} />}
+                    onPress={() => sendRemoteKey("left")}
+                    label="Izquierda"
+                  />
+                  <Pressable
+                    onPress={() => sendRemoteKey("select")}
+                    style={({ pressed }) => [styles.okKey, pressed && { opacity: 0.8 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel="OK"
+                  >
+                    <Text variant="button">OK</Text>
+                  </Pressable>
+                  <RemoteKey
+                    icon={<ChevronRight size={22} color={colors.text} />}
+                    onPress={() => sendRemoteKey("right")}
+                    label="Derecha"
+                  />
+                </View>
+                <View style={styles.dpadRow}>
+                  <View style={styles.dpadSpacer} />
+                  <RemoteKey
+                    icon={<ChevronDown size={22} color={colors.text} />}
+                    onPress={() => sendRemoteKey("down")}
+                    label="Abajo"
+                  />
+                  <View style={styles.dpadSpacer} />
+                </View>
+              </View>
+
+              <View style={styles.rocker}>
+                <RockButton label="+" onPress={() => sendRemoteKey("chup")} />
+                <Text variant="label" tone="faint">
+                  CH
+                </Text>
+                <RockButton label="−" onPress={() => sendRemoteKey("chdown")} />
+              </View>
+            </View>
+
             <View style={styles.remoteRow}>
-              <RemoteAction icon={<Home size={18} color={colors.textMuted} />} label="Inicio" onPress={() => sendKey(device.id, "home")} />
-              <RemoteAction icon={<RotateCcw size={18} color={colors.textMuted} />} label="Atrás" onPress={() => sendKey(device.id, "back")} />
-              <RemoteAction icon={<Pause size={18} color={colors.textMuted} />} label="Pausa" onPress={() => sendKey(device.id, "playpause")} />
+              <RemoteAction
+                icon={<Home size={18} color={colors.textMuted} />}
+                label="Inicio"
+                onPress={() => sendRemoteKey("home")}
+              />
+              <RemoteAction
+                icon={<RotateCcw size={18} color={colors.textMuted} />}
+                label="Atrás"
+                onPress={() => sendRemoteKey("back")}
+              />
+              <RemoteAction
+                icon={<Play size={18} color={colors.textMuted} />}
+                label="Play/Pausa"
+                onPress={() => sendRemoteKey("playpause")}
+              />
             </View>
+
+            {isIr ? (
+              <Text variant="caption" tone="faint">
+                Si el equipo no responde, cambia la marca arriba y vuelve a
+                probar. El LED IR es invisible.
+              </Text>
+            ) : null}
           </Card>
         ) : null}
 
@@ -447,7 +644,7 @@ export default function DeviceDetailScreen() {
           </Card>
         ) : null}
 
-        {isPc ? (
+        {isPc && device.demo ? (
           <Card style={styles.sectionCard}>
             <Text variant="h3">Acciones del PC</Text>
             <View style={styles.launchRow}>
@@ -461,7 +658,7 @@ export default function DeviceDetailScreen() {
           </Card>
         ) : null}
 
-        {isSpeaker ? (
+        {isSpeaker && device.capabilities.includes("volume") ? (
           <Card style={styles.sectionCard}>
             <View style={styles.controlHeader}>
               <View style={styles.controlTitle}>
@@ -554,6 +751,25 @@ function RemoteKey({
       accessibilityLabel={label}
     >
       {icon}
+    </Pressable>
+  );
+}
+
+function RockButton({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.rockButton, pressed && { opacity: 0.75 }]}
+      accessibilityRole="button"
+      accessibilityLabel={label === "+" ? "Subir" : "Bajar"}
+    >
+      <Text variant="h3">{label}</Text>
     </Pressable>
   );
 }
@@ -709,6 +925,60 @@ const styles = StyleSheet.create({
     borderColor: "rgba(125,211,252,0.28)",
     padding: space.lg,
     marginTop: space.lg,
+  },
+  noControlPill: {
+    minHeight: 44,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceInset,
+    paddingHorizontal: space.xl,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brandRow: {
+    flexDirection: "row",
+    gap: space.sm,
+    marginTop: space.md,
+  },
+  remoteHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  remoteBadge: {
+    backgroundColor: colors.whiteSoft,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  remoteUtilities: {
+    flexDirection: "row",
+    gap: space.sm,
+  },
+  remoteMain: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginVertical: space.sm,
+    gap: space.sm,
+  },
+  rocker: {
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+  },
+  rockButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceHigh,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
   },
   successBanner: {
     flexDirection: "row",

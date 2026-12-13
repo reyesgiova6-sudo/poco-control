@@ -3,6 +3,7 @@ import { fetchWithTimeout } from "@/lib/utils";
 import { hueCommand, huePair } from "./hue";
 import { chromecastLaunch } from "./chromecast";
 import { demoCommand } from "./demo";
+import { lgCommand, lgPair } from "./lg";
 
 const ROKU_KEYS: Record<string, string> = {
   home: "Home",
@@ -17,6 +18,10 @@ const ROKU_KEYS: Record<string, string> = {
   playpause: "Play",
   mute: "VolumeMute",
   power: "Power",
+  chup: "ChannelUp",
+  chdown: "ChannelDown",
+  volup: "VolumeUp",
+  voldown: "VolumeDown",
 };
 
 export async function rokuKey(host: string, key: string): Promise<boolean> {
@@ -77,6 +82,8 @@ export async function sendCommand(
         command,
       );
     }
+    case "lg":
+      return lgCommand(device, command);
     case "chromecast": {
       if (command.type === "launch") {
         return chromecastLaunch(device.host, command.value);
@@ -94,4 +101,4 @@ export async function sendCommand(
   }
 }
 
-export { huePair };
+export { huePair, lgPair };

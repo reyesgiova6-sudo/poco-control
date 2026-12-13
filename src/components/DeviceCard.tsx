@@ -28,7 +28,7 @@ export function DeviceCard({ device }: { device: Device }) {
   const router = useRouter();
   const togglePower = useAppStore((state) => state.togglePower);
   const tint = kindTints[device.kind] ?? kindTints.other;
-  const canPower = device.capabilities.includes("power");
+  const canPower = device.capabilities.includes("power") && device.kind !== "ir";
 
   return (
     <Pressable
@@ -102,7 +102,7 @@ export function DeviceCard({ device }: { device: Device }) {
 export function DeviceRow({ device }: { device: Device }) {
   const router = useRouter();
   const togglePower = useAppStore((state) => state.togglePower);
-  const canPower = device.capabilities.includes("power");
+  const canPower = device.capabilities.includes("power") && device.kind !== "ir";
 
   return (
     <Pressable

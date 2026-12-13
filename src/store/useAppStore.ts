@@ -215,7 +215,11 @@ export const useAppStore = create<AppState>()(
         const device: Device = { ...incoming, favorite };
         const exists = get().devices.some((item) => item.id === device.id);
         if (exists) {
-          get().updateDevice(device.id, device);
+          const current = get().devices.find((item) => item.id === device.id);
+          get().updateDevice(device.id, {
+            ...device,
+            meta: { ...current?.meta, ...device.meta },
+          });
           get().notify(`Actualizado: ${device.name}`, "success");
           return;
         }
@@ -225,7 +229,11 @@ export const useAppStore = create<AppState>()(
             )
           : undefined;
         if (sameHost) {
-          get().updateDevice(sameHost.id, { ...device, id: sameHost.id });
+          get().updateDevice(sameHost.id, {
+            ...device,
+            id: sameHost.id,
+            meta: { ...sameHost.meta, ...device.meta },
+          });
           get().notify(`Actualizado: ${device.name}`, "success");
           return;
         }
@@ -277,3 +285,5 @@ export const useAppStore = create<AppState>()(
 );
 
 export type { Command };
+
+

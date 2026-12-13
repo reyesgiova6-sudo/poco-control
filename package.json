@@ -1,6 +1,6 @@
 {
   "name": "poco-control",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Centro de control para tu Poco: TV, Chromecast, Hue, PC y Bluetooth.",
   "repository": {
     "type": "git",
@@ -59,5 +59,6 @@
   },
   "private": true
 }
+
 
 

@@ -6,6 +6,7 @@ import type {
   NativeIrFrequencyRange,
   NativeNetworkInfo,
   NativeSsdpResponse,
+  NativeTransmitResult,
   PocoNativeModule,
 } from "../../modules/poco-native/src/PocoNativeModule.types";
 
@@ -45,13 +46,25 @@ export async function nativeIrStatus(): Promise<{
 export async function nativeTransmitIr(
   frequency: number,
   pattern: number[],
-): Promise<boolean> {
+): Promise<NativeTransmitResult> {
   const native = getNativeModule();
-  if (!native) return false;
+  if (!native) {
+    return {
+      ok: false,
+      error: "El módulo IR no está disponible en esta instalación.",
+    };
+  }
   try {
-    return native.transmitIr(frequency, pattern);
-  } catch {
-    return false;
+    const result = native.transmitIr(frequency, pattern);
+    if (typeof result === "boolean") {
+      return { ok: result };
+    }
+    return result;
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Fallo al transmitir IR",
+    };
   }
 }
 
@@ -94,4 +107,4 @@ export async function nativeSsdpDiscover(
   }
 }
 
-export type { NativeHostScan, NativeNetworkInfo, NativeSsdpResponse };
+export type { NativeHostScan, NativeNetworkInfo, NativeSsdpResponse, NativeTransmitResult };

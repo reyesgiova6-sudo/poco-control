@@ -1,6 +1,12 @@
 import * as Device from "expo-device";
 
 import { nativeIrStatus, nativeTransmitIr } from "./native";
+import {
+  irPattern,
+  pickIrFrequency,
+  type IrBrand,
+  type IrCommand,
+} from "./ir/codes";
 
 export type IrFrequencyRange = {
   min: number;
@@ -14,6 +20,12 @@ export type IrSupport = {
   model: string;
   native: boolean;
   frequencies: IrFrequencyRange[];
+};
+
+export type IrSendResult = {
+  ok: boolean;
+  error?: string;
+  label?: string;
 };
 
 const UNKNOWN: IrSupport = {
@@ -48,17 +60,29 @@ export async function detectIrSupport(): Promise<IrSupport> {
   return { ...UNKNOWN, model };
 }
 
-/**
- * Sends a short NEC-style pulse. Useful to confirm the emitter responds even
- * when no remote code has been configured yet.
- */
-export async function testIrEmitter(): Promise<boolean> {
-  return nativeTransmitIr(38000, [9000, 4500, 560, 560, 560, 560]);
+export async function sendIrKey(
+  brand: IrBrand,
+  command: IrCommand,
+  frequencies: IrFrequencyRange[] = [],
+): Promise<IrSendResult> {
+  const frame = irPattern(brand, command);
+  if (!frame) {
+    return {
+      ok: false,
+      error: `No hay código IR para ${brand} · ${command}`,
+    };
+  }
+  const frequency = pickIrFrequency(frequencies, frame.frequency);
+  const result = await nativeTransmitIr(frequency, frame.pattern);
+  return {
+    ...result,
+    label: `${frame.label} @ ${Math.round(frequency / 1000)} kHz`,
+  };
 }
 
-export async function sendIrPattern(
-  frequency: number,
-  pattern: number[],
-): Promise<boolean> {
-  return nativeTransmitIr(frequency, pattern);
+export async function testIrEmitter(
+  brand: IrBrand = "lg",
+  frequencies: IrFrequencyRange[] = [],
+): Promise<IrSendResult> {
+  return sendIrKey(brand, "power", frequencies);
 }

@@ -45,6 +45,8 @@ export type DeviceMeta = {
   serviceUuid?: string;
   openPorts?: number[];
   discoveredBy?: "ssdp" | "tcp" | "http";
+  irBrand?: "lg" | "samsung";
+  clientKey?: string;
 };
 
 export type Device = {

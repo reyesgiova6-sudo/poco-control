@@ -25,10 +25,15 @@ export type NativeSsdpResponse = {
   raw: string;
 };
 
+export type NativeTransmitResult = {
+  ok: boolean;
+  error?: string;
+};
+
 export type PocoNativeModule = {
   hasIrEmitter(): boolean;
   getIrCarrierFrequencies(): NativeIrFrequencyRange[];
-  transmitIr(frequency: number, pattern: number[]): boolean;
+  transmitIr(frequency: number, pattern: number[]): NativeTransmitResult;
   getNetworkInfo(): NativeNetworkInfo | Record<string, never>;
   scanIps(
     ips: string[],

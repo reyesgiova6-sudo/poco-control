@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 — 2026-12-13
+
+### Corregido
+
+- **IR funcional**: se agregó el permiso `TRANSMIT_IR`; antes el hardware detectaba
+  el emisor pero Android bloqueaba la transmisión.
+- **Controles falsos eliminados**: si un protocolo no tiene control implementado, el
+  detalle muestra “Sin control disponible” y no un D-pad que no hace nada.
+- **LG**: se oculta el control hasta vincular la TV y se muestra el emparejamiento.
+
+### Añadido
+
+- **Control real de LG webOS** por WebSocket: emparejamiento con confirmación en la TV,
+  power, volumen, mute, canales, D-pad, Home, Back, Play/Pausa.
+- **Control remoto IR completo**: códigos NEC para LG y Samsung, power, entrada,
+  volumen, canales, mute, D-pad, Home, Back, Play/Pausa y selección de marca.
+- **Control remoto rediseñado** con rockers de volumen/canal y botones de utilidades.
+
 ## 0.2.0 — 2026-12-13
 
 ### Corregido

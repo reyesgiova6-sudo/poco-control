@@ -48,14 +48,35 @@ class PocoNativeModule : Module() {
     }
 
     Function("transmitIr") { frequency: Int, pattern: List<Int> ->
-      val manager = irManager() ?: return@Function false
-      if (!manager.hasIrEmitter()) return@Function false
-      if (pattern.size < 2 || pattern.size % 2 != 0) return@Function false
+      val manager = irManager()
+        ?: return@Function mapOf(
+          "ok" to false,
+          "error" to "Este teléfono no expone ConsumerIrManager"
+        )
+      if (!manager.hasIrEmitter()) {
+        return@Function mapOf(
+          "ok" to false,
+          "error" to "El hardware reporta que no hay emisor IR"
+        )
+      }
+      if (pattern.size < 2 || pattern.size % 2 != 0) {
+        return@Function mapOf(
+          "ok" to false,
+          "error" to "Patrón IR inválido (debe tener pares de duraciones)"
+        )
+      }
       try {
         manager.transmit(frequency, pattern.toIntArray())
-        true
-      } catch (_: Exception) {
-        false
+        mapOf("ok" to true)
+      } catch (error: Exception) {
+        mapOf(
+          "ok" to false,
+          "error" to (
+            error.localizedMessage
+              ?: error.message
+              ?: error.javaClass.simpleName
+            )
+        )
       }
     }
 

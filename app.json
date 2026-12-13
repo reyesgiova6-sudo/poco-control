@@ -2,7 +2,7 @@
   "expo": {
     "name": "Poco Control",
     "slug": "poco-control",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "scheme": "pococontrol",    "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.reyesgiova.pococontrol",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#08090B",
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -31,7 +31,8 @@
         "android.permission.BLUETOOTH_SCAN",
         "android.permission.BLUETOOTH_CONNECT",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.TRANSMIT_IR"
       ]
     },
     "plugins": [
@@ -69,4 +70,5 @@
     }
   }
 }
+
 

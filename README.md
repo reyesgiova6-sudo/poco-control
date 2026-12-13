@@ -6,9 +6,9 @@ Hub de control para Android construido con Expo + React Native. Reúne TV, Chrom
 luces Hue, PC y dispositivos Bluetooth en una sola interfaz oscura, rápida y pensada
 para usarse con una mano.
 
-> Estado: **v0.1.0 (MVP funcional)**. La app funciona hoy con dispositivos demo y con
-> descubrimiento real por HTTP en tu Wi-Fi. El control real está implementado para Roku,
-> Hue y el lanzamiento de apps en Chromecast; el resto está en el roadmap.
+> Estado: **v0.3.0 (MVP funcional)**. La app funciona hoy con dispositivos demo y con
+> descubrimiento real por SSDP + TCP. El control real está implementado para Roku, Hue,
+> LG webOS, Chromecast (DIAL) y televisores por IR (LG/Samsung).
 
 ![Poco Control](docs/screenshots/home.jpg)
 
@@ -32,13 +32,17 @@ lo solicite.
   - Samsung Tizen (8001), LG webOS (3000), Android TV (6466).
   - PC con escritorio remoto/SMB/ADB, Sonos y Home Assistant.
 - **Control real**:
-  - Roku: encendido, volumen, D-pad, Home, Back, Play/Pause.
+  - Roku: encendido, volumen, canales, D-pad, Home, Back, Play/Pause.
   - Hue: encendido, brillo y vinculación con el botón físico del puente.
+  - LG webOS: emparejamiento con la TV, power, volumen, mute, canales, D-pad, Home,
+    Back y Play/Pausa por WebSocket.
   - Chromecast: lanzar YouTube, Netflix y Spotify por DIAL.
+  - IR: control completo con códigos NEC para LG y Samsung.
 - **Escenas**: Cine en casa, Buenos días, Modo trabajo y Todo apagado.
 - **Bluetooth LE**: escaneo de dispositivos cercanos mediante development build.
-- **IR real**: consulta `ConsumerIrManager` y muestra si tu Poco tiene emisor, sus
-  frecuencias y un pulso de prueba. Nada de adivinar por modelo.
+- **IR real**: consulta `ConsumerIrManager`, muestra si tu Poco tiene emisor y sus
+  frecuencias, y controla TVs LG/Samsung con códigos NEC (power, volumen, canales,
+  D-pad, Home, Back, Play/Pausa).
 - **Modo demo**: dispositivos de ejemplo para explorar toda la app sin hardware.
 - **Persistencia local** con AsyncStorage y registro de actividad.
 
@@ -98,12 +102,13 @@ APK desde el enlace que imprime la CLI e instálalo en el teléfono.
 
 ## Limitaciones actuales (honestas)
 
-- **IR**: la detección y el pulso ya son reales. Lo que falta es la base de códigos por
-  marca/modelo para convertir los botones del control en secuencias completas.
+- **IR**: hay control real para TVs LG y Samsung. Aire acondicionado y otras marcas
+  necesitan su base de códigos específica (los aires suelen ser comandos de estado).
 - **Chromecast**: se puede descubrir y lanzar apps por DIAL, pero volumen/transporte
   requieren CASTV2 (TLS + protobuf) y aún no están implementados.
-- **Android TV / Samsung / LG**: se detectan por red; el control remoto por protocolo queda
-  para la siguiente fase. La app lo indica claramente en el detalle.
+- **Android TV / Samsung por red**: se detectan, pero el control remoto por protocolo
+  queda pendiente. La app muestra “Sin control disponible” en vez de botones falsos.
+- **LG por red**: requiere aceptar la solicitud de vinculación en la TV.
 - **PC**: Wake-on-LAN requiere la MAC del equipo; el escaneo ya detecta PCs con RDP/SMB/ADB.
 - **Bluetooth**: el escaneo funciona en development build; escribir características GATT
   para controlar audio es la siguiente iteración.

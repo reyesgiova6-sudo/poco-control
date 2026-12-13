@@ -30,6 +30,7 @@ import { DiscoveredDevice, DeviceKind } from "@/domain/types";
 import { scanNetworkNative, getNetworkDiagnostics, type NativeScanSummary, type NetworkDiagnostics } from "@/services/discovery/native";
 import { scanBluetooth, stopBluetoothScan } from "@/services/discovery/ble";
 import { testIrEmitter } from "@/services/ir";
+import { IR_BRANDS, brandLabel, type IrBrand } from "@/services/ir/codes";
 import { useIrSupport } from "@/hooks/useIrSupport";
 import { hasNativeModule } from "@/services/native";
 import { ROOMS } from "@/data/seed";
@@ -78,6 +79,7 @@ export default function AddDeviceScreen() {
   const [bleError, setBleError] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<NetworkDiagnostics | null>(null);
   const [summary, setSummary] = useState<NativeScanSummary | null>(null);
+  const [irBrand, setIrBrand] = useState<IrBrand>("lg");
   const ir = useIrSupport();
 
   const close = () => {
@@ -230,7 +232,7 @@ export default function AddDeviceScreen() {
   const addIrRemote = () => {
     addDevice({
       id: `ir-${Date.now()}`,
-      name: name.trim() || "Control IR",
+      name: name.trim() || `TV ${brandLabel(irBrand)}`,
       room,
       kind: "ir",
       protocol: "ir",
@@ -238,9 +240,13 @@ export default function AddDeviceScreen() {
       power: false,
       volume: 0,
       favorite: false,
-      capabilities: ["power", "remote"],
-      meta: { model: "Remoto virtual", protocolLabel: "Infrarrojo" },
-      demo: true,
+      capabilities: ["power", "volume", "playback", "remote"],
+      meta: {
+        model: `TV ${brandLabel(irBrand)} (IR)`,
+        protocolLabel: `IR · ${brandLabel(irBrand)}`,
+        irBrand,
+      },
+      demo: false,
       lastSeen: Date.now(),
     });
     close();
@@ -573,26 +579,39 @@ export default function AddDeviceScreen() {
 
             {ir.supported ? (
               <Button
-                label="Probar emisor IR"
+                label={`Probar power ${brandLabel(irBrand)}`}
                 variant="ghost"
                 icon={<Radio size={16} color={colors.text} strokeWidth={2} />}
                 onPress={async () => {
-                  const ok = await testIrEmitter();
+                  const result = await testIrEmitter(irBrand, ir.frequencies);
                   notify(
-                    ok
-                      ? "Pulso IR enviado. El LED es invisible, apunta al equipo."
-                      : "El hardware no aceptó el pulso IR.",
-                    ok ? "success" : "error",
+                    result.ok
+                      ? `${result.label ?? "IR"} enviado. Apunta al equipo; el LED es invisible.`
+                      : (result.error ?? "El hardware no aceptó el pulso IR."),
+                    result.ok ? "success" : "error",
                   );
                 }}
               />
             ) : null}
 
+            <Field label="Marca del equipo">
+              <View style={styles.chips}>
+                {IR_BRANDS.map((item) => (
+                  <Chip
+                    key={item.id}
+                    label={item.label}
+                    active={irBrand === item.id}
+                    onPress={() => setIrBrand(item.id)}
+                  />
+                ))}
+              </View>
+            </Field>
+
             <Field label="Nombre del control">
               <TextInput
                 value={name}
                 onChangeText={setName}
-                placeholder="Aire acondicionado"
+                placeholder={`TV ${brandLabel(irBrand)}`}
                 placeholderTextColor={colors.textFaint}
                 style={styles.input}
                 selectionColor={colors.accent}
@@ -611,10 +630,10 @@ export default function AddDeviceScreen() {
               </View>
             </Field>
 
-            <Button label="Añadir control virtual" onPress={addIrRemote} />
+            <Button label="Añadir control IR" onPress={addIrRemote} />
             <Text variant="caption" tone="faint">
-              El emisor ya se detecta por hardware. La base de códigos por marca
-              (TV, aire, etc.) es la siguiente fase.
+              Usamos el código NEC de la marca seleccionada. Si el equipo no
+              responde, prueba otra marca. El LED IR es invisible.
             </Text>
           </View>
         ) : null}
